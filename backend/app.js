@@ -5,7 +5,7 @@ import cookieParser from "cookie-parser";
 
 // Import Routes
 import authRoutes from "./routes/authRoutes.js";
-import productRoutes from "./routes/productRoutes.js";
+import productRoutes from "./routes/ProductRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 
 const app = express();
