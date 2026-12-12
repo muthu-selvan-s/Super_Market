@@ -2,12 +2,31 @@
 import axios from "axios";
 
 const DEFAULT_API_URL = "http://localhost:5000";
-const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
 
-export const API_BASE_URL = (
-  configuredApiUrl || DEFAULT_API_URL
-).replace(/\/+$/, "");
+const getApiBaseUrl = (configuredApiUrl) => {
+  const candidate = configuredApiUrl?.trim();
 
+  if (!candidate) {
+    return DEFAULT_API_URL;
+  }
+
+  try {
+    const url = new URL(candidate);
+
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      throw new Error("VITE_API_URL must use HTTP or HTTPS.");
+    }
+
+    return url.origin;
+  } catch {
+    console.error(
+      "Invalid VITE_API_URL. Set it to a raw absolute HTTP(S) backend URL. Falling back to http://localhost:5000."
+    );
+    return DEFAULT_API_URL;
+  }
+};
+
+export const API_BASE_URL = getApiBaseUrl(import.meta.env.VITE_API_URL);
 const allowedOrigin = new URL(API_BASE_URL).origin;
 
 const api = axios.create({
