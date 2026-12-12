@@ -1,103 +1,68 @@
 
-import express from "express";
-import helmet from "helmet";
-import cors from "cors";
-import multer from "multer";
 import "dotenv/config";
 
-import connectDB from "./config/db.js";
+import mongoose from "mongoose";
+import dns from "node:dns";
+import { createServer } from "node:http";
+import { Server } from "socket.io";
 
-import userRoutes from "./routes/UserRoutes.js";
-import taskRoutes from "./routes/TaskRoutes.js";
-import productRoutes from "./routes/ProductRoutes.js";
+import app from "./app.js";
 
-const app = express();
+// Import Socket Authentication
+import socketAuth from "./middleware/socketAuth.js";
 
-// SECURITY MIDDLEWARE
-app.use(helmet());
+// Import Socket Modules
+import activitySocket from "./socket/activitySocket.js";
+import chatSocket from "./socket/chatSocket.js";
 
-// CORS CONFIGURATION
-app.use(
-  cors({
-    origin: "http://localhost:5173",
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
+// Import Activity Logger
+import { setActivitySocket } from "./utils/activityLogger.js";
 
-// BODY PARSER
-app.use(express.json({ limit: "1mb" }));
+// DNS configuration for MongoDB Atlas
+dns.setServers(["1.1.1.1", "8.8.8.8"]);
 
-// HOME ROUTE
-app.get("/", (req, res) => {
-  res.send("SuperMarket API is running!");
-});
+// Create HTTP Server
+const httpServer = createServer(app);
 
-// API ROUTES
-app.use("/api/users", userRoutes);
-app.use("/api/tasks", taskRoutes);
-app.use("/api/products", productRoutes);
-
-// 404 HANDLER
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "API route not found",
-  });
-});
-
-// GLOBAL ERROR HANDLER
-app.use((err, req, res, next) => {
-  console.error("Server Error:", err.message);
-
-  // MULTER ERRORS
-  if (err instanceof multer.MulterError) {
-    if (err.code === "LIMIT_FILE_SIZE") {
-      return res.status(413).json({
-        success: false,
-        message: "Image size must not exceed 5 MB",
-      });
+// Create Socket.IO Server
+const io = new Server(httpServer, {
+    cors: {
+        origin: ["http://localhost:5173", "http://localhost:5174"],
+        credentials: true
     }
-
-    if (err.code === "LIMIT_FILE_COUNT") {
-      return res.status(400).json({
-        success: false,
-        message: "Only one image is allowed",
-      });
-    }
-
-    return res.status(400).json({
-      success: false,
-      message: err.message,
-    });
-  }
-
-  // INVALID IMAGE TYPE
-  if (err.message?.startsWith("Only JPG")) {
-    return res.status(400).json({
-      success: false,
-      message: "Only JPG, PNG and WEBP images are allowed",
-    });
-  }
-
-  // OTHER ERRORS
-  return res.status(err.status || 500).json({
-    success: false,
-    message: err.message || "Internal Server Error",
-  });
 });
 
-// SERVER START
+// Authenticate Socket Connections
+io.use(socketAuth);
+
+// Connect Activity Socket
+activitySocket(io);
+
+// Connect Chat Socket
+chatSocket(io);
+
+// Register Socket.IO for activity broadcasting
+setActivitySocket(io);
+
+// Start Server
 const PORT = process.env.PORT || 5000;
 
-connectDB()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`Server running at http://localhost:${PORT}`);
-    });
-  })
-  .catch((error) => {
-    console.error("Database connection error:", error.message);
-    process.exit(1);
-  });
+async function startServer() {
+    try {
+        await mongoose.connect(process.env.MONGO_URI);
 
+        console.log("MongoDB Atlas Connected Successfully");
+
+        httpServer.listen(PORT, () => {
+            console.log(`Server running at http://localhost:${PORT}`);
+            console.log("Socket.IO Server Connected");
+            console.log("Activity Feed Connected");
+            console.log("Chat Socket Connected");
+        });
+
+    } catch (error) {
+        console.log("Server Startup Error:", error.message);
+    }
+}
+
+startServer();
