@@ -1,6 +1,6 @@
 
 import { useState, useRef, useEffect } from "react";
-import axios from "axios";
+import api, { logApiError } from "../api/axios";
 
 function AISummarizer() {
     const [messages, setMessages] = useState([]);
@@ -39,8 +39,8 @@ function AISummarizer() {
         setError("");
 
         try {
-            const response = await axios.post(
-                "http://localhost:5000/api/ai/chat",
+            const response = await api.post(
+                "/api/ai/chat",
                 {
                     messages: updatedMessages
                 },
@@ -60,6 +60,7 @@ function AISummarizer() {
             ]);
 
         } catch (err) {
+            logApiError("AI chat request failed:", err);
             setError(
                 err.response?.data?.message ||
                 "Unable to get AI response"

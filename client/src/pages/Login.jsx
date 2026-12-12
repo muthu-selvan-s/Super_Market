@@ -36,7 +36,11 @@ function Login() {
             navigate("/", { replace: true });
 
         } catch (error) {
-            setError(error.message || "Login failed");
+            setError(
+                error.response?.data?.message ||
+                error.message ||
+                "Login failed"
+            );
         } finally {
             setLoading(false);
         }

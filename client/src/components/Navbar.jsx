@@ -56,7 +56,10 @@ function Navbar() {
             navigate("/login", { replace: true });
 
         } catch (error) {
-            alert(error.message);
+            alert(
+                error.response?.data?.message ||
+                error.message
+            );
         }
     };
 

@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import api, { logApiError } from "../api/axios";
 
 function Register() {
     const navigate = useNavigate();
@@ -16,24 +17,13 @@ function Register() {
         setLoading(true);
 
         try {
-            const response = await fetch(
-                "http://localhost:5000/api/auth/register",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        name,
-                        email,
-                        password
-                    })
-                }
-            );
+            const { data } = await api.post("/api/auth/register", {
+                name,
+                email,
+                password
+            });
 
-            const data = await response.json();
-
-            if (!response.ok) {
+            if (!data.success) {
                 alert(data.message || "Registration failed");
                 return;
             }
@@ -43,8 +33,11 @@ function Register() {
             navigate("/login");
 
         } catch (error) {
-            console.error("Registration error:", error);
-            alert("Server connection failed");
+            logApiError("Registration request failed:", error);
+            alert(
+                error.response?.data?.message ||
+                "Server connection failed"
+            );
         } finally {
             setLoading(false);
         }

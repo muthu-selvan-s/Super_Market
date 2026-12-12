@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import api from "../api/axios";
+import api, { logApiError } from "../api/axios";
 
 function AddProduct() {
   const [formData, setFormData] = useState({
@@ -148,7 +148,7 @@ function AddProduct() {
       }
 
     } catch (error) {
-      console.error("Error adding product:", error);
+      logApiError("Add product request failed:", error);
 
       setError(
         error.response?.data?.message ||

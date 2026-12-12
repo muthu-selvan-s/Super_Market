@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { Server } from "socket.io";
 
 import app from "./app.js";
+import { corsOptions } from "./config/cors.js";
 
 // Import Socket Authentication
 import socketAuth from "./middleware/socketAuth.js";
@@ -26,10 +27,7 @@ const httpServer = createServer(app);
 
 // Create Socket.IO Server
 const io = new Server(httpServer, {
-    cors: {
-        origin: ["http://localhost:5173", "http://localhost:5174"],
-        credentials: true
-    }
+    cors: corsOptions
 });
 
 // Authenticate Socket Connections
@@ -45,23 +43,30 @@ chatSocket(io);
 setActivitySocket(io);
 
 // Start Server
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 5000;
 
 async function startServer() {
     try {
-        await mongoose.connect(process.env.MONGO_URI);
+        if (!process.env.MONGO_URI) {
+            throw new Error("MONGO_URI environment variable is required.");
+        }
+
+        await mongoose.connect(process.env.MONGO_URI, {
+            serverSelectionTimeoutMS: 10000
+        });
 
         console.log("MongoDB Atlas Connected Successfully");
 
-        httpServer.listen(PORT, () => {
-            console.log(`Server running at http://localhost:${PORT}`);
+        httpServer.listen(PORT, "0.0.0.0", () => {
+            console.log(`Server listening on port ${PORT}`);
             console.log("Socket.IO Server Connected");
             console.log("Activity Feed Connected");
             console.log("Chat Socket Connected");
         });
 
     } catch (error) {
-        console.log("Server Startup Error:", error.message);
+        console.error("Server startup failed:", error);
+        process.exitCode = 1;
     }
 }
 

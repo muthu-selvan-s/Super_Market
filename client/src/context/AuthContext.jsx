@@ -5,6 +5,7 @@ import {
     useEffect,
     useState
 } from "react";
+import api, { logApiError } from "../api/axios";
 
 const AuthContext = createContext();
 
@@ -15,23 +16,18 @@ export const AuthProvider = ({ children }) => {
     // Check existing login
     const checkUser = async () => {
         try {
-            const response = await fetch(
-                "http://localhost:5000/api/auth/me",
-                {
-                    credentials: "include"
-                }
-            );
+            const { data } = await api.get("/api/auth/me");
 
-            const data = await response.json();
-
-            if (response.ok && data.success) {
+            if (data.success) {
                 setUser(data.user);
             } else {
                 setUser(null);
             }
 
         } catch (error) {
-            console.error("Check user error:", error);
+            if (error.response?.status !== 401) {
+                logApiError("Check user request failed:", error);
+            }
             setUser(null);
         } finally {
             setLoading(false);
@@ -44,53 +40,36 @@ export const AuthProvider = ({ children }) => {
 
     // Login
     const login = async (email, password) => {
-        const response = await fetch(
-            "http://localhost:5000/api/auth/login",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                credentials: "include",
-                body: JSON.stringify({
+        try {
+            const { data } = await api.post(
+                "/api/auth/login",
+                {
                     email,
                     password
-                })
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                data.message || "Login failed"
+                }
             );
+
+            setUser(data.user);
+
+            return data;
+        } catch (error) {
+            logApiError("Login request failed:", error);
+            throw error;
         }
-
-        setUser(data.user);
-
-        return data;
     };
 
     // Logout
     const logout = async () => {
-        const response = await fetch(
-            "http://localhost:5000/api/auth/logout",
-            {
-                method: "POST",
-                credentials: "include"
-            }
-        );
+        try {
+            const { data } = await api.post("/api/auth/logout");
 
-        const data = await response.json();
+            setUser(null);
 
-        if (!response.ok) {
-            throw new Error(data.message || "Logout failed");
+            return data;
+        } catch (error) {
+            logApiError("Logout request failed:", error);
+            throw error;
         }
-
-        setUser(null);
-
-        return data;
     };
 
     return (

@@ -2,6 +2,7 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import { corsOptions } from "./config/cors.js";
 
 // Import Routes
 import authRoutes from "./routes/authRoutes.js";
@@ -11,10 +12,7 @@ import aiRoutes from "./routes/aiRoutes.js";
 const app = express();
 
 // Middleware
-app.use(cors({
-    origin: ["http://localhost:5173", "http://localhost:5174"],
-    credentials: true
-}));
+app.use(cors(corsOptions));
 
 app.use(express.json());
 app.use(cookieParser());

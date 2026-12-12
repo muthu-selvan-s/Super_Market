@@ -4,6 +4,58 @@ import app from "../app.js";
 
 describe("Authentication API Tests", () => {
 
+    test("Allows the deployed frontend origin and credentialed preflight requests", async () => {
+        const response = await request(app)
+            .options("/api/auth/login")
+            .set("Origin", "https://super-market-green.vercel.app")
+            .set("Access-Control-Request-Method", "POST")
+            .set(
+                "Access-Control-Request-Headers",
+                "Content-Type,Authorization"
+            );
+
+        expect(response.statusCode).toBe(204);
+        expect(response.headers["access-control-allow-origin"]).toBe(
+            "https://super-market-green.vercel.app"
+        );
+        expect(response.headers["access-control-allow-credentials"]).toBe("true");
+        expect(response.headers["access-control-allow-methods"]).toContain("POST");
+        expect(response.headers["access-control-allow-headers"]).toContain("Authorization");
+    });
+
+    test("Sets cross-site secure cookies in production", async () => {
+        const originalNodeEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = "production";
+
+        try {
+            await request(app)
+                .post("/api/auth/register")
+                .send({
+                    name: "Cookie User",
+                    email: "cookie@example.com",
+                    password: "password123"
+                });
+
+            const response = await request(app)
+                .post("/api/auth/login")
+                .send({
+                    email: "cookie@example.com",
+                    password: "password123"
+                });
+            const cookie = response.headers["set-cookie"]?.[0] || "";
+
+            expect(response.statusCode).toBe(200);
+            expect(cookie).toContain("SameSite=None");
+            expect(cookie).toContain("Secure");
+        } finally {
+            if (originalNodeEnv === undefined) {
+                delete process.env.NODE_ENV;
+            } else {
+                process.env.NODE_ENV = originalNodeEnv;
+            }
+        }
+    });
+
     // Test 1: Register a new user
     test("Should register a new user successfully", async () => {
         const response = await request(app)
